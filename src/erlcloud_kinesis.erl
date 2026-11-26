@@ -31,6 +31,11 @@
 
 -type get_records_limit() :: 1..10000.
 
+%% A stream is identified by its name, in the account of the caller, or by its ARN.
+%% A request to a stream in another account must use the ARN.
+-type stream() :: binary() | {stream_arn, binary()}.
+-export_type([stream/0]).
+
 -type exclusive_start_shard_id_opt() :: {exclusive_start_shard_id, string()}.
 -type max_results_opt() :: {max_results, non_neg_integer()}.
 -type next_token_opt() :: {next_token, string()}.
@@ -106,6 +111,12 @@ dynamize_option({stream_creation_timestamp, Value}) ->
     {<<"StreamCreationTimestamp">>, Value};
 dynamize_option(Option) ->
     {error, {invalid_option, Option}}.
+
+%% The request parameter that identifies the stream.
+stream_param({stream_arn, StreamARN}) when is_binary(StreamARN) ->
+    {<<"StreamARN">>, StreamARN};
+stream_param(StreamName) ->
+    {<<"StreamName">>, StreamName}.
 
 dynamize_options(Options) ->
     lists:foldr(fun
@@ -345,33 +356,33 @@ list_streams(ExclusiveStartStreamName, Limit, Config) when is_record(Config, aws
 %% @end
 %%------------------------------------------------------------------------------
 
--spec describe_stream(binary()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream(stream()) -> erlcloud_kinesis_impl:json_return().
 describe_stream(StreamName) ->
    describe_stream(StreamName, default_config()).
 
--spec describe_stream(binary(), get_records_limit() | aws_config()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream(stream(), get_records_limit() | aws_config()) -> erlcloud_kinesis_impl:json_return().
 describe_stream(StreamName, Config) when is_record(Config, aws_config) ->
-    Json = [{<<"StreamName">>, StreamName}],
+    Json = [stream_param(StreamName)],
     erlcloud_kinesis_impl:request(Config, "Kinesis_20131202.DescribeStream", Json);
 describe_stream(StreamName, Limit) ->
     describe_stream(StreamName, Limit, default_config()).
 
--spec describe_stream(binary(), get_records_limit(), string() | aws_config()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream(stream(), get_records_limit(), string() | aws_config()) -> erlcloud_kinesis_impl:json_return().
 describe_stream(StreamName, Limit, Config)
   when is_record(Config, aws_config),
        is_integer(Limit),
        Limit >= 1, Limit =< 10000 ->
-    Json = [{<<"StreamName">>, StreamName}, {<<"Limit">>, Limit}],
+    Json = [stream_param(StreamName), {<<"Limit">>, Limit}],
     erlcloud_kinesis_impl:request(Config, "Kinesis_20131202.DescribeStream", Json);
 describe_stream(StreamName, Limit, ExclusiveStartShardId) ->
     describe_stream(StreamName, Limit, ExclusiveStartShardId, default_config()).
 
--spec describe_stream(binary(), get_records_limit(), string(), aws_config()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream(stream(), get_records_limit(), string(), aws_config()) -> erlcloud_kinesis_impl:json_return().
 describe_stream(StreamName, Limit, ExclusiveStartShardId, Config)
   when is_record(Config, aws_config),
        is_integer(Limit),
        Limit >= 1, Limit =< 10000 ->
-    Json = [{<<"StreamName">>, StreamName}, {<<"Limit">>, Limit}, {<<"ExclusiveStartShardId">>, ExclusiveStartShardId}],
+    Json = [stream_param(StreamName), {<<"Limit">>, Limit}, {<<"ExclusiveStartShardId">>, ExclusiveStartShardId}],
     erlcloud_kinesis_impl:request(Config, "Kinesis_20131202.DescribeStream", Json).
 
 
@@ -401,13 +412,13 @@ describe_stream(StreamName, Limit, ExclusiveStartShardId, Config)
 %% @end
 %%------------------------------------------------------------------------------
 
--spec describe_stream_summary(binary()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream_summary(stream()) -> erlcloud_kinesis_impl:json_return().
 describe_stream_summary(StreamName) ->
     describe_stream_summary(StreamName, default_config()).
 
--spec describe_stream_summary(binary(), aws_config()) -> erlcloud_kinesis_impl:json_return().
+-spec describe_stream_summary(stream(), aws_config()) -> erlcloud_kinesis_impl:json_return().
 describe_stream_summary(StreamName, Config) when is_record(Config, aws_config) ->
-    Json = [{<<"StreamName">>, StreamName}],
+    Json = [stream_param(StreamName)],
     erlcloud_kinesis_impl:request(Config, "Kinesis_20131202.DescribeStreamSummary", Json).
 
 %%------------------------------------------------------------------------------
@@ -643,6 +654,11 @@ normalize_response([]) -> [].
 %% {ok,[{<<"SequenceNumber">>,
 %%    <<"49537292605574028653758541428570459745183078607853977601">>},
 %%    {<<"ShardId">>,<<"shardId-000000000000">>}]}
+%% erlcloud_kinesis:put_record({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>},
+%%                             <<"key">>, <<"asdasd">>).
+%% {ok,[{<<"SequenceNumber">>,
+%%    <<"49537292605574028653758551725247490946864775808889651201">>},
+%%    {<<"ShardId">>,<<"shardId-000000000000">>}]}
 %% '
 %%
 %% @end
@@ -653,33 +669,33 @@ normalize_response([]) -> [].
 -type explicit_hash_key() :: binary() | undefined.
 -type ordering()          :: binary() | undefined.
 
--spec put_record(binary(), partition_key(), payload()) ->
+-spec put_record(stream(), partition_key(), payload()) ->
     erlcloud_kinesis_impl:json_return().
 put_record(StreamName, PartitionKey, Data) ->
     put_record(StreamName, PartitionKey, Data, undefined).
 
--spec put_record(binary(), partition_key(), payload(), explicit_hash_key() | aws_config()) ->
+-spec put_record(stream(), partition_key(), payload(), explicit_hash_key() | aws_config()) ->
     erlcloud_kinesis_impl:json_return().
 put_record(StreamName, PartitionKey, Data, Config) when is_record(Config, aws_config) ->
     put_record(StreamName, PartitionKey, Data, undefined, Config);
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey) ->
     put_record(StreamName, PartitionKey, Data, ExplicitHashKey, undefined).
 
--spec put_record(binary(), partition_key(), payload(), explicit_hash_key(), ordering() | aws_config()) ->
+-spec put_record(stream(), partition_key(), payload(), explicit_hash_key(), ordering() | aws_config()) ->
     erlcloud_kinesis_impl:json_return().
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Config) when is_record(Config, aws_config) ->
     put_record(StreamName, PartitionKey, Data, ExplicitHashKey, undefined, Config);
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering) ->
     put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, []).
 
--spec put_record(binary(), partition_key(), payload(), explicit_hash_key(), ordering(), proplist() | aws_config()) ->
+-spec put_record(stream(), partition_key(), payload(), explicit_hash_key(), ordering(), proplist() | aws_config()) ->
     erlcloud_kinesis_impl:json_return().
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Config) when is_record(Config, aws_config) ->
     put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, [], Config);
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Options) ->
     put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Options, default_config()).
 
--spec put_record(binary(), partition_key(), payload(), explicit_hash_key(), ordering(), proplist(), aws_config()) ->
+-spec put_record(stream(), partition_key(), payload(), explicit_hash_key(), ordering(), proplist(), aws_config()) ->
     erlcloud_kinesis_impl:json_return().
 put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Options, Config) when is_record(Config, aws_config) ->
     Encoded  = case proplists:get_value(encode, Options, true) of
@@ -688,7 +704,7 @@ put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Options, C
                end,
     Optional = [{<<"ExplicitHashKey">>, ExplicitHashKey},
                 {<<"SequenceNumberForOrdering">>, Ordering}],
-    Json = [{<<"StreamName">>, StreamName},
+    Json = [stream_param(StreamName),
             {<<"PartitionKey">>, PartitionKey},
             {<<"Data">>, Encoded}
            |[ KV || {_, V} = KV <- Optional, V /= undefined ]],
@@ -732,12 +748,12 @@ put_record(StreamName, PartitionKey, Data, ExplicitHashKey, Ordering, Options, C
                           | {Data :: binary(), ExplicitHashKey :: binary(), PartitionKey :: binary()}.
 -type put_records_items() :: [put_records_item()].
 
--spec put_records(binary(), put_records_items()) -> erlcloud_kinesis_impl:json_return().
+-spec put_records(stream(), put_records_items()) -> erlcloud_kinesis_impl:json_return().
 
 put_records(StreamName, Items) ->
     put_records(StreamName, Items, default_config()).
 
--spec put_records(binary(), put_records_items(), function() | aws_config()) -> erlcloud_kinesis_impl:json_return().
+-spec put_records(stream(), put_records_items(), function() | aws_config()) -> erlcloud_kinesis_impl:json_return().
 
 put_records(StreamName, Items, EncodingFun) when is_function(EncodingFun, 1) ->
     put_records(StreamName, Items, EncodingFun, default_config());
@@ -745,7 +761,7 @@ put_records(StreamName, Items, EncodingFun) when is_function(EncodingFun, 1) ->
 put_records(StreamName, Items, Config) ->
     put_records(StreamName, Items, fun default_put_encoding/1, Config).
 
--spec put_records(binary(), put_records_items(),
+-spec put_records(stream(), put_records_items(),
                   function(), Config :: aws_config()) -> erlcloud_kinesis_impl:json_return().
 
 put_records(StreamName, Items, EncodingFun, Config) when is_function(EncodingFun, 1) ->
@@ -760,7 +776,7 @@ put_records_operation() ->
 
 prepare_put_records_data(StreamName, Items, Fun) ->
     Records = [prepare_put_records_item(X, Fun) || X <- Items],
-    [{<<"StreamName">>, StreamName}, {<<"Records">>, Records}].
+    [stream_param(StreamName), {<<"Records">>, Records}].
 
 prepare_put_records_item({Data, PartitionKey}, Fun) ->
     [{<<"PartitionKey">>, PartitionKey},
