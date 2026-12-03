@@ -404,6 +404,22 @@ describe_stream_input_tests(_) ->
 {
   \"StreamName\": \"test\"
 }"
+            }),
+         ?_kinesis_test(
+            {"DescribeStream request with a stream ARN",
+             ?_f(erlcloud_kinesis:describe_stream({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>})), "
+{
+  \"StreamARN\": \"arn:aws:kinesis:us-east-1:123456789012:stream/test\"
+}"
+            }),
+         ?_kinesis_test(
+            {"DescribeStream request with a stream ARN and a limit",
+             ?_f(erlcloud_kinesis:describe_stream({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>}, 1,
+                                                  erlcloud_aws:default_config())), "
+{
+  \"StreamARN\": \"arn:aws:kinesis:us-east-1:123456789012:stream/test\",
+  \"Limit\": 1
+}"
             })
         ],
 
@@ -503,6 +519,13 @@ describe_stream_summary_input_tests(_) ->
         ?_f(erlcloud_kinesis:describe_stream_summary(<<"test">>)), "
 {
   \"StreamName\": \"test\"
+}"
+      }),
+     ?_kinesis_test(
+      {"DescribeStreamSummary request with a stream ARN",
+        ?_f(erlcloud_kinesis:describe_stream_summary({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>})), "
+{
+  \"StreamARN\": \"arn:aws:kinesis:us-east-1:123456789012:stream/test\"
 }"
       })
     ],
@@ -840,6 +863,16 @@ put_record_input_tests(_) ->
   \"StreamName\": \"test\",
   \"PartitionKey\": \"key1\"
 }"
+            }),
+        ?_kinesis_test(
+            {"PutRecord request with a stream ARN",
+             ?_f(erlcloud_kinesis:put_record({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>}, <<"key">>, <<"asdasd">>,
+                                             erlcloud_aws:default_config())), "
+{
+  \"Data\": \"YXNkYXNk\",
+  \"StreamARN\": \"arn:aws:kinesis:us-east-1:123456789012:stream/test\",
+  \"PartitionKey\": \"key\"
+}"
             })
         ],
 
@@ -892,6 +925,20 @@ put_records_input_tests(_) ->
       \"Data\": \"YXNkYXNkIDIxMzEyMzEyMw==\",
       \"ExplicitHashKey\": \"hash_key1\",
       \"PartitionKey\": \"key1\"
+    }
+  ]
+}"
+            }),
+        ?_kinesis_test(
+            {"PutRecords request with a stream ARN",
+             ?_f(erlcloud_kinesis:put_records({stream_arn, <<"arn:aws:kinesis:us-east-1:123456789012:stream/test">>}, [{<<"asdasd">>, <<"key">>}],
+                                              erlcloud_aws:default_config())), "
+{
+  \"StreamARN\": \"arn:aws:kinesis:us-east-1:123456789012:stream/test\",
+  \"Records\": [
+    {
+      \"Data\": \"YXNkYXNk\",
+      \"PartitionKey\": \"key\"
     }
   ]
 }"
